@@ -867,6 +867,31 @@ describe("AttachmentPreviewModal — controls", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("keeps a text selection released over the backdrop from closing the modal", async () => {
+    getAttachmentTextContentMock.mockResolvedValueOnce({
+      text: "# A wide table",
+      originalContentType: "text/markdown",
+    });
+    const onClose = vi.fn();
+    const att = makeAttachment({ filename: "report.md", content_type: "text/markdown" });
+    render(<AttachmentPreviewModal source={{ kind: "full", attachment: att }} open onClose={onClose} />);
+    const text = await screen.findByText(/A wide table/);
+    const dialog = screen.getByRole("dialog");
+    const gutter = text.closest(".overflow-y-auto")!;
+
+    // The browser sends the click to the closest element around both ends of
+    // the drag: the gutter beside the document, or the dialog above it.
+    for (const target of [gutter, dialog]) {
+      fireEvent.mouseDown(text, { clientX: 300, clientY: 200 });
+      fireEvent.click(target, { clientX: 900, clientY: 210 });
+    }
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(gutter, { clientX: 900, clientY: 210 });
+    fireEvent.click(gutter, { clientX: 901, clientY: 210 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the dialog mounted for its exit and then removes it", async () => {
     const att = makeAttachment({
       filename: "manual.pdf",
